@@ -17,10 +17,6 @@ App (GitHub Pages) → Apps Script inside the sheet → Refuel Log
 1. Open the app address. On Android use Chrome, menu, **Install app**. On iPhone use Safari, Share, **Add to Home Screen**.
 2. Open the app, go to **Settings**, paste the link and key.
 
-### 3. SMS (optional)
-Follow the steps in the app under **Settings > Catch refuel SMS automatically**.
-Only petrol station payments are kept. You confirm the car and fuel before anything goes in the log.
-
 ## Good to know
 - The script writes only Date, Car, Fuel Type, Amount Paid, Full Tank? and Notes. It never changes prices or formulas.
 - The log is kept in date order because its formulas look at the rows above.

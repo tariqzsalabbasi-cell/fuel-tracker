@@ -1,14 +1,14 @@
 /* Fuel Tracker – screens, and syncing with the Google Sheet. */
 (function () {
   'use strict';
-  var VERSION = '1.0.0', F = window.Fuel, FUELS = ['Mumtaz 95', 'Super 98'];
+  var VERSION = '1.1.0', F = window.Fuel, FUELS = ['Mumtaz 95', 'Super 98'];
   var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   var $ = function (s) { return document.querySelector(s); };
   function get(k, d) { try { return JSON.parse(localStorage.getItem('fuel.' + k)) || d; } catch (e) { return d; } }
   function put(k, v) { localStorage.setItem('fuel.' + k, JSON.stringify(v)); }
 
   var conf = get('conf', { url: '', key: '' });
-  var data = get('data', { prices: [], cars: [], refuels: [], pending: [] });
+  var data = get('data', { prices: [], cars: [], refuels: [] });
   var outbox = get('outbox', []);
   var view = 'home', busy = false, timer, wait = 5000, toastT;
 
@@ -34,14 +34,13 @@
 
   /* ---------- what to show = the sheet + changes not sent yet ---------- */
   function now() {
-    var list = F.keyed(data.refuels), pending = data.pending.slice();
+    var list = F.keyed(data.refuels);
     outbox.forEach(function (o) {
-      if (o.smsId) pending = pending.filter(function (p) { return p.id !== o.smsId; });
       if (o.type === 'add') list.push(Object.assign({ waiting: true }, o.refuel));
       if (o.type === 'edit') list = list.map(function (r) { return r.key === o.key ? Object.assign({ waiting: true }, o.refuel) : r; });
       if (o.type === 'delete') list = list.filter(function (r) { return r.key !== o.key; });
     });
-    return { rows: F.compute(list, data.prices), pending: pending };
+    return { rows: F.compute(list, data.prices) };
   }
   function queue(op) {
     op.opId = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -63,7 +62,7 @@
         var d; fatal = true;
         try { d = JSON.parse(t); } catch (e) { throw new Error('The link did not return data. Check it in Settings.'); }
         if (!d.ok) throw new Error(d.code === 'AUTH' ? 'The key is wrong. Check it in Settings.' : d.error);
-        data = { prices: d.prices, cars: d.cars, refuels: d.refuels, pending: d.pending }; put('data', data);
+        data = { prices: d.prices, cars: d.cars, refuels: d.refuels }; put('data', data);
         outbox = outbox.slice(sent.length); put('outbox', outbox);
         var bad = (d.results || []).filter(function (r) { return !r.ok; })[0];
         if (bad) toast('Not saved: ' + bad.error);
@@ -96,11 +95,6 @@
 
   function home(s) {
     var out = [], ps = data.prices, p = ps[ps.length - 1], q = ps[ps.length - 2];
-    if (s.pending.length) out.push(h('section', { c: 'card sms' }, h('h2', {}, s.pending.length === 1 ? 'Refuel found in your SMS' : s.pending.length + ' refuels found in your SMS'),
-      s.pending.map(function (x) {
-        return h('div', { c: 'item' }, h('div', { c: 'g' }, h('b', { c: 'num' }, bhd(x.amount)), h('div', { c: 'sm' }, day(x.date) + (x.time ? ', ' + x.time : '')), h('div', { c: 'sm' }, x.place)),
-          h('div', { c: 'acts' }, h('button', { c: 'btn alt', on: function () { queue({ type: 'dismiss', smsId: x.id }); toast('Ignored'); } }, 'Ignore'), h('button', { c: 'btn', on: function () { fromSms(x); } }, 'Add')));
-      })));
     if (p) out.push(h('section', { c: 'board' }, h('div', { c: 'cap' }, h('span', {}, month(p.month)), h('span', {}, 'fils per litre')),
       [['Jayyid 91', 'jayyid'], ['Mumtaz 95', 'mumtaz'], ['Super 98', 'super']].map(function (f) {
         return h('div', { c: 'r num' }, h('span', {}, f[0]), h('span', { c: 'v' }, String(p[f[1]])), h('span', { c: 'd' }, q ? diff(p[f[1]] - q[f[1]]) : ''));
@@ -141,8 +135,6 @@
     var url = h('input', { type: 'url', value: conf.url, placeholder: 'https://script.google.com/…/exec', autocomplete: 'off' });
     var key = h('input', { type: 'password', value: conf.key, autocomplete: 'off' });
     var msg = h('p', { c: 'err', role: 'status' });
-    var box = h('textarea', { rows: 4, placeholder: 'Paste the bank SMS here' }), smsMsg = h('p', { c: 'err', role: 'status' });
-    var link = conf.url ? conf.url + '?action=sms&key=' + encodeURIComponent(conf.key) : '';
     return [h('section', { c: 'card' }, h('h2', {}, 'Your sheet'), h('label', {}, 'Web app link', url), h('label', {}, 'Key', key), msg,
       h('button', { c: 'btn w', on: function () {
         var u = url.value.trim();
@@ -150,30 +142,11 @@
         conf = { url: u, key: key.value.trim() }; put('conf', conf); msg.textContent = 'Connecting…';
         sync().then(function (ok) { if (ok) { toast('Connected'); go('home'); } else msg.textContent = 'Could not connect. Check the link and key.'; });
       } }, 'Save and connect')),
-    h('section', { c: 'card' }, h('h2', {}, 'Add from an SMS'), h('p', { c: 'sm mut' }, 'Or, on Android, press and hold the SMS, tap Share, then choose Fuel.'), box, smsMsg,
-      h('button', { c: 'btn alt w', on: function () { if (!read(box.value)) smsMsg.textContent = 'No petrol station payment found in this SMS.'; } }, 'Read SMS')),
-    h('section', { c: 'card' }, h('h2', {}, 'Catch refuel SMS automatically'), h('p', { c: 'sm mut' }, 'A web app cannot read your SMS itself. A small automation on the phone sends only petrol station messages to your sheet.'),
-      link ? h('button', { c: 'btn alt w', on: function () { navigator.clipboard.writeText(link).then(function () { toast('SMS link copied. Keep it private.'); }, function () { toast('Could not copy.'); }); } }, 'Copy SMS link') : h('p', {}, 'Connect your sheet first.'),
-      h('h3', {}, 'Android (MacroDroid app)'), h('ol', { c: 'sm' }, h('li', {}, 'Trigger: SMS Received, any number, content contains ', h('code', {}, 'BAPCO')), h('li', {}, 'Action: HTTP Request, method POST, URL = the SMS link'),
-        h('li', {}, 'Content body: type text/plain, text ', h('code', {}, '{sms_message}')), h('li', {}, 'Save, and allow SMS access')),
-      h('h3', {}, 'iPhone (Shortcuts app)'), h('ol', { c: 'sm' }, h('li', {}, 'Automation, +, Message, message contains ', h('code', {}, 'BAPCO')), h('li', {}, 'Choose Run Immediately'),
-        h('li', {}, 'Action: Get Contents of URL, URL = the SMS link, method POST'), h('li', {}, 'Request body JSON: a text field named ', h('code', {}, 'text'), ' = Shortcut Input, Content'))),
     h('p', { c: 'sm mut' }, 'Version ' + VERSION)];
   }
 
-  /* ---------- SMS shared or pasted into the app ---------- */
-  function read(text) {
-    var p = F.parseSms(text, today());
-    if (p) fromSms(p);
-    return !!p;
-  }
-  function fromSms(p) {
-    if (now().rows.some(function (r) { return r.date === p.date && Math.abs(r.amount - p.amount) < 0.0005; })) toast('You may already have this refuel. Check before saving.');
-    form({ date: p.date, amount: p.amount, note: p.place + (p.time ? ' · ' + p.time : '') }, null, p.id);
-  }
-
   /* ---------- add / edit ---------- */
-  function form(r, key, smsId) {
+  function form(r, key) {
     var d = $('#dlg'), rows = now().rows, v = { car: r.car || '', fuel: r.fuel || '', full: r.full !== false };
     var date = h('input', { type: 'date', value: r.date || today(), max: today() });
     var amount = h('input', { type: 'text', inputMode: 'decimal', value: r.amount ? r.amount.toFixed(3) : '', placeholder: '0.000', autocomplete: 'off' });
@@ -202,8 +175,8 @@
       err.textContent = !(n > 0 && n < 200) ? 'Enter the amount paid in BHD.' : !v.car ? 'Choose the car.' : !v.fuel ? 'Choose the fuel.' : !date.value || date.value > today() ? 'Check the date.' : '';
       if (err.textContent) return;
       var op = { type: key ? 'edit' : 'add', refuel: { date: date.value, car: v.car, fuel: v.fuel, amount: Math.round(n * 1000) / 1000, full: v.full, note: note.value.trim() } };
-      if (key) op.key = key; if (smsId) op.smsId = smsId;
-      d.close(); if (view === 'settings') view = 'home'; queue(op); toast(key ? 'Changed' : 'Refuel added');
+      if (key) op.key = key;
+      d.close(); queue(op); toast(key ? 'Changed' : 'Refuel added');
     }
     var sure = false, del = key && h('button', { c: 'btn del w', on: function () {
       if (!sure) { sure = true; del.textContent = 'Tap again to delete'; return; }
@@ -222,10 +195,5 @@
   addEventListener('online', sync);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) sync(); });
   render(); sync();
-  var q = new URLSearchParams(location.search), shared = [q.get('share_title'), q.get('share_text')].filter(Boolean).join(' ');
-  if (shared) {
-    history.replaceState(null, '', location.pathname);
-    if (!data.cars.length) toast('Connect your sheet first.'); else if (!read(shared)) toast('No petrol station payment found in this SMS.');
-  }
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 })();

@@ -1,6 +1,6 @@
 /* Fuel Tracker service worker: keeps the app shell available offline.
    Calls to Google (script.google.com) always go straight to the network. */
-const CACHE = 'fuel-tracker-v1.0.0';
+const CACHE = 'fuel-tracker-v1.1.0';
 const SHELL = ['./', 'index.html', 'styles.css', 'logic.js', 'app.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png'];
 // Look only in this app's own cache (your other apps share the same web address).
@@ -13,8 +13,7 @@ self.addEventListener('fetch', (e) => {
   const req = e.request, url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== self.location.origin) return;
   if (req.mode === 'navigate') {
-    // Drop the address query first, so a shared SMS never leaves the phone.
-    e.respondWith(fetch(url.origin + url.pathname, { cache: 'no-cache' }).then((res) => { const c = res.clone(); caches.open(CACHE).then((x) => x.put('index.html', c)); return res; })
+    e.respondWith(fetch(req).then((res) => { const c = res.clone(); caches.open(CACHE).then((x) => x.put('index.html', c)); return res; })
       .catch(() => hit('index.html')));
     return;
   }

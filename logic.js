@@ -1,37 +1,8 @@
-/* Fuel Tracker – all the sums and SMS reading, with no page code, so it can be tested.
+/* Fuel Tracker – all the sums, with no page code, so it can be tested.
    The sums copy the formulas in the Refuel Log tab. */
 (function (root) {
   'use strict';
-  var MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
-  var STATION = /BAPCO|TAZWEED|PETROL|FUEL|FILLING\s*ST|GAS\s*STATION/i;
-
-  function pad(n) { return (n < 10 ? '0' : '') + n; }
   function days(a, b) { return Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 864e5); }
-  function validDate(s) { var d = new Date(s + 'T00:00:00Z'); return !isNaN(d) && d.toISOString().slice(0, 10) === s; }
-
-  /* Reads one bank SMS. Returns null unless it is a card payment at a petrol station. */
-  function parseSms(text, today) {
-    var t = String(text || '').replace(/\s+/g, ' ').trim();
-    if (!t || /\bOTP\b|one.time pass|declined|unsuccessful|not successful|revers|refund|cashback/i.test(t)) return null;
-    var am = /(?:BHD|BD)\s*([\d,]+(?:\.\d{1,3})?)/i.exec(t);
-    var me = /\bat\s+(.+?)\s+on\s+(?=[A-Z]{3}\s+\d{1,2}\b|\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4})/i.exec(t);
-    if (!am || !me || !STATION.test(me[1])) return null;
-    var amount = Number(am[1].replace(/,/g, ''));
-    if (!(amount > 0)) return null;
-    var rest = t.slice(me.index + me[0].length), m, date = '', time = '';
-    if ((m = /^(\d{1,2})[\/-](\d{1,2})[\/-](\d{2,4})/.exec(rest))) {
-      date = (m[3].length === 2 ? '20' + m[3] : m[3]) + '-' + pad(+m[2]) + '-' + pad(+m[1]);
-    } else if ((m = /^([A-Z]{3})\s+(\d{1,2})/i.exec(rest)) && MON.indexOf(m[1].toUpperCase()) >= 0) {
-      var y = +today.slice(0, 4), md = '-' + pad(MON.indexOf(m[1].toUpperCase()) + 1) + '-' + pad(+m[2]);
-      date = y + md;
-      if (days(today, date) > 1) date = (y - 1) + md; // a December SMS read in January
-    }
-    if (!validDate(date)) date = today;
-    if ((m = /\b(\d{1,2}):(\d{2})\b/.exec(rest.slice(0, 24)))) time = pad(+m[1]) + ':' + m[2];
-    var wll = /^(.*?\bW\.?L\.?L\b\.?)/i.exec(me[1]);
-    var place = (wll ? wll[1] : me[1].replace(/\s+BH$/i, '')).trim().slice(0, 60);
-    return { id: [date, time, amount.toFixed(3)].join('|'), date: date, time: time, amount: amount, place: place };
-  }
 
   /* Price for a date. est = that month is not in the sheet yet, so the last known month is used. */
   function priceFor(prices, date, fuel) {
@@ -85,6 +56,6 @@
     };
   }
 
-  var api = { parseSms: parseSms, priceFor: priceFor, keyed: keyed, compute: compute, stats: stats, days: days };
+  var api = { priceFor: priceFor, keyed: keyed, compute: compute, stats: stats, days: days };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Fuel = api;
 })(this);
