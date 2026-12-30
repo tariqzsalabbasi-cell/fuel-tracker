@@ -1,7 +1,7 @@
 :root { color-scheme: light dark; --bg:#eef0f1; --card:#fff; --ink:#1d2326; --mut:#5d686d; --line:#dde1e3; --board:#1d2326;
-  --go:#0b6e4f; --goink:#fff; --bad:#b3261e; --c0:#c4212f; --c1:#1f5f99; }
+  --go:#0b6e4f; --goink:#fff; --bad:#b3261e; --c0:#c4212f; --c1:#1f5f99; --f91:#8a1c2b; --f95:#1a7f45; --f98:#b07d00; }
 @media (prefers-color-scheme: dark) { :root { --bg:#121617; --card:#1d2326; --ink:#edf0f1; --mut:#9fabb0; --line:#323b3f; --board:#050707;
-  --go:#4cc79a; --goink:#06251a; --bad:#ff8c84; --c0:#ff6b74; --c1:#76b3ea; } }
+  --go:#4cc79a; --goink:#06251a; --bad:#ff8c84; --c0:#ff6b74; --c1:#76b3ea; --f91:#d0566a; --f95:#3aa869; --f98:#c79a22; } }
 * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
 [hidden] { display:none !important; }
 body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
@@ -40,6 +40,14 @@ nav button { flex:1; min-height:60px; font-size:14px; color:var(--mut); border-t
 nav button.on { color:var(--ink); font-weight:700; border-color:var(--go); }
 table { width:100%; border-collapse:collapse; } th { font-size:13px; color:var(--mut); font-weight:500; } th,td { text-align:right; padding:9px 0; border-top:1px solid var(--line); }
 th:first-child,td:first-child { text-align:left; } tr:first-child th { border:0; } td small { display:block; color:var(--mut); }
+.fuels button { min-height:44px; display:flex; align-items:center; justify-content:center; gap:8px; }
+.fuels i { width:12px; height:12px; border-radius:50%; background:var(--f); }
+.pick.fuels button[aria-pressed=true] { border-color:var(--f); }
+.read { display:flex; align-items:baseline; gap:10px; margin:14px 0 6px; } .read b { font-size:24px; } .read span { font-size:14px; color:var(--mut); }
+.plot { touch-action:pan-y; user-select:none; -webkit-user-select:none; } .plot svg { display:block; width:100%; }
+.plot text { font-size:12px; fill:var(--mut); font-variant-numeric:tabular-nums; } .plot .grid { stroke:var(--line); }
+.plot .line { fill:none; stroke:var(--f); stroke-width:2; stroke-linejoin:round; }
+.plot .cross { stroke:var(--mut); } .plot .dot { fill:var(--f); stroke:var(--card); stroke-width:2; }
 label { display:block; font-size:14px; color:var(--mut); margin-top:12px; }
 input { width:100%; margin-top:4px; padding:11px 12px; min-height:48px; font-size:16px; border:1px solid var(--line); border-radius:10px; background:var(--bg); color:var(--ink); }
 input[type=date] { appearance:none; -webkit-appearance:none; }

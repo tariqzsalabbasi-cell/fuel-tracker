@@ -1,6 +1,6 @@
 /* Fuel Tracker service worker: keeps the app shell available offline.
    Calls to Google (script.google.com) always go straight to the network. */
-const CACHE = 'fuel-tracker-v1.1.0';
+const CACHE = 'fuel-tracker-v1.2.0';
 const SHELL = ['./', 'index.html', 'styles.css', 'logic.js', 'app.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png'];
 // Look only in this app's own cache (your other apps share the same web address).

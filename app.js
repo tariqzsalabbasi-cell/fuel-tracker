@@ -1,7 +1,7 @@
 /* Fuel Tracker – screens, and syncing with the Google Sheet. */
 (function () {
   'use strict';
-  var VERSION = '1.1.0', F = window.Fuel, FUELS = ['Mumtaz 95', 'Super 98'];
+  var VERSION = '1.2.0', F = window.Fuel, FUELS = ['Mumtaz 95', 'Super 98'];
   var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   var $ = function (s) { return document.querySelector(s); };
   function get(k, d) { try { return JSON.parse(localStorage.getItem('fuel.' + k)) || d; } catch (e) { return d; } }
@@ -89,7 +89,7 @@
         h('button', { c: 'btn w', on: function () { go('settings'); } }, 'Open Settings')));
       return;
     }
-    m.replaceChildren.apply(m, { home: home, log: log, prices: prices, settings: settings }[view](s));
+    m.replaceChildren.apply(m, { home: home, log: log, prices: prices, settings: settings }[view](s).filter(Boolean));
   }
   function go(v) { view = v; render(); scrollTo(0, 0); }
 
@@ -124,11 +124,51 @@
 
   function prices() {
     var ps = data.prices;
-    return [h('section', { c: 'card' }, h('table', { c: 'num' }, h('tr', {}, h('th', {}, 'Month'), h('th', {}, 'Jayyid 91'), h('th', {}, 'Mumtaz 95'), h('th', {}, 'Super 98')),
+    return [ps.length > 1 && chart(ps), h('section', { c: 'card' }, h('table', { c: 'num' }, h('tr', {}, h('th', {}, 'Month'), h('th', {}, 'Jayyid 91'), h('th', {}, 'Mumtaz 95'), h('th', {}, 'Super 98')),
       ps.map(function (p, i) {
         var q = ps[i - 1], cell = function (k) { return h('td', {}, String(p[k]), q && h('small', {}, diff(p[k] - q[k]))); };
         return h('tr', {}, h('td', {}, month(p.month)), cell('jayyid'), cell('mumtaz'), cell('super'));
       }).reverse())), h('p', { c: 'sm mut' }, 'Fils per litre. Your monthly task updates these in the sheet.')];
+  }
+
+  /* Price chart: one fuel at a time, stepped because a price holds for the whole month. */
+  function chart(ps) {
+    var KINDS = [['Jayyid 91', 'jayyid', '91'], ['Mumtaz 95', 'mumtaz', '95'], ['Super 98', 'super', '98']];
+    var W = 340, H = 170, L = 34, R = 8, T = 10, B = 24, NS = 'http://www.w3.org/2000/svg';
+    var pick = get('chart', 'jayyid'), at = ps.length - 1, x = function (i) { return L + i * (W - L - R) / ps.length; }, y;
+    var read = h('p', { c: 'read num', role: 'status' }), plot = h('div', { c: 'plot', tabIndex: 0, role: 'img' }), cross;
+    var btns = KINDS.map(function (k) { return h('button', { type: 'button', style: '--f:var(--f' + k[2] + ')', 'aria-label': k[0], on: function () { pick = k[1]; put('chart', pick); draw(); } }, h('i', {}), k[2]); });
+    // the first row of the sheet is the price for all of 2025
+    function name(i) { return i === 0 && ps[1].month > '2025-12' && ps[0].month < '2026-01' ? '2025' : month(ps[i].month); }
+    function s(tag, a, t) { var e = document.createElementNS(NS, tag); Object.keys(a).forEach(function (k) { e.setAttribute(k, a[k]); }); if (t) e.textContent = t; return e; }
+    function show(i) {
+      at = Math.max(0, Math.min(ps.length - 1, i));
+      var v = ps[at][pick], mid = (x(at) + x(at + 1)) / 2;
+      read.replaceChildren(h('b', {}, v + ' fils'), h('span', {}, name(at) + (at ? ', ' + diff(v - ps[at - 1][pick]) : '')));
+      cross.replaceChildren(s('line', { x1: mid, x2: mid, y1: T, y2: H - B, class: 'cross' }), s('circle', { cx: mid, cy: y(v), r: 5, class: 'dot' }));
+    }
+    function draw() {
+      var k = KINDS.filter(function (f) { return f[1] === pick; })[0], vs = ps.map(function (p) { return p[pick]; });
+      var lo = Math.min.apply(null, vs), hi = Math.max.apply(null, vs), step = hi - lo > 100 ? 50 : hi - lo > 40 ? 25 : 10;
+      lo = Math.floor(lo / step) * step; hi = Math.max(lo + step, Math.ceil(hi / step) * step);
+      y = function (v) { return T + (hi - v) / (hi - lo) * (H - T - B); };
+      var g = s('svg', { viewBox: '0 0 ' + W + ' ' + H, 'aria-hidden': 'true' });
+      for (var t = lo; t <= hi; t += step) { g.append(s('line', { x1: L, x2: W - R, y1: y(t), y2: y(t), class: 'grid' }), s('text', { x: L - 6, y: y(t) + 4, 'text-anchor': 'end' }, String(t))); }
+      var every = Math.max(1, Math.ceil(ps.length / 5));
+      for (var i = ps.length - 1; i >= 0; i -= every) if (i >= every || i === 0) g.append(s('text', { x: (x(i) + x(i + 1)) / 2, y: H - 6, 'text-anchor': i === ps.length - 1 ? 'end' : 'middle', dx: i === ps.length - 1 ? 10 : 0 }, name(i).replace(/ 20(\d\d)$/, ' $1')));
+      if ((ps.length - 1) % every) g.append(s('text', { x: x(0), y: H - 6 }, name(0).replace(/ 20(\d\d)$/, ' $1')));
+      g.append(s('path', { d: vs.map(function (v, i) { return (i ? 'V' : 'M' + x(0) + ' ') + y(v) + 'H' + x(i + 1); }).join(''), class: 'line' }));
+      cross = s('g', {}); g.append(cross);
+      plot.replaceChildren(g); plot.style.setProperty('--f', 'var(--f' + k[2] + ')');
+      plot.setAttribute('aria-label', k[0] + ' price by month, ' + name(0) + ' to ' + name(ps.length - 1) + ', from ' + vs[0] + ' to ' + vs[vs.length - 1] + ' fils. The table below has every price.');
+      btns.forEach(function (b, i) { b.setAttribute('aria-pressed', String(KINDS[i][1] === pick)); });
+      show(at);
+    }
+    function point(e) { var b = plot.getBoundingClientRect(); show(Math.floor(((e.clientX - b.left) / b.width * W - L) / (W - L - R) * ps.length)); }
+    plot.addEventListener('pointerdown', point); plot.addEventListener('pointermove', point);
+    plot.addEventListener('keydown', function (e) { var d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); show(at + d); } });
+    draw();
+    return h('section', { c: 'card' }, h('div', { c: 'pick fuels', role: 'group', 'aria-label': 'Fuel' }, btns), read, plot);
   }
 
   function settings() {
