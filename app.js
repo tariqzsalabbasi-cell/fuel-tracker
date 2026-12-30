@@ -1,7 +1,7 @@
 /* Fuel Tracker – screens, and syncing with the Google Sheet. */
 (function () {
   'use strict';
-  var VERSION = '1.2.0', F = window.Fuel, FUELS = ['Mumtaz 95', 'Super 98'];
+  var VERSION = '1.3.0', F = window.Fuel, FUELS = ['Mumtaz 95', 'Super 98'];
   var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   var $ = function (s) { return document.querySelector(s); };
   function get(k, d) { try { return JSON.parse(localStorage.getItem('fuel.' + k)) || d; } catch (e) { return d; } }
@@ -235,5 +235,15 @@
   addEventListener('online', sync);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) sync(); });
   render(); sync();
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+  /* New versions: check when the app is opened or shown again, then reload once, but never while a form is open. */
+  if ('serviceWorker' in navigator) {
+    var sw = navigator.serviceWorker, had = !!sw.controller, newer = false;
+    var reload = function () { if (newer && !$('#dlg').open && view !== 'settings') { newer = false; location.reload(); } };
+    sw.addEventListener('controllerchange', function () { if (had) { newer = true; reload(); } had = true; });
+    $('#dlg').addEventListener('close', function () { setTimeout(reload, 0); });
+    $('#nav').addEventListener('click', reload);
+    sw.register('sw.js', { updateViaCache: 'none' }).then(function (r) {
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) r.update().catch(function () {}); });
+    });
+  }
 })();

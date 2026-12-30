@@ -22,5 +22,5 @@ App (GitHub Pages) → Apps Script inside the sheet → Refuel Log
 - The log is kept in date order because its formulas look at the rows above.
 - With no signal, changes wait on the phone and are sent later.
 - After changing `Code.gs`: **Deploy > Manage deployments > edit > New version**.
-- After changing the app: raise `CACHE` in `sw.js`.
+- After changing the app: raise the version in `sw.js` and `app.js`. Phones load the newest version each time the app opens.
 
